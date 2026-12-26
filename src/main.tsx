@@ -1,0 +1,10 @@
+import { createRoot } from "react-dom/client";
+import { BrowserRouter } from "react-router-dom";
+import App from "./App.tsx";
+import Guest from "./pages/Guest.tsx";
+import SharedBug from "./pages/SharedBug.tsx";
+import "./index.css";
+
+createRoot(document.getElementById("root")!).render(
+  <BrowserRouter>{location.pathname === "/s" ? <Guest /> : location.pathname === "/share/bug" ? <SharedBug /> : <App />}</BrowserRouter>,
+);

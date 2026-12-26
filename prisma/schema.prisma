@@ -1,0 +1,286 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  LEAD
+  OFFICER
+  ASSOCIATE
+}
+
+enum ItemStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  REVIEW
+  APPROVED
+  NA
+}
+
+enum CaseType {
+  DETAIL
+  SIT
+  UAT
+}
+
+enum CaseStatus {
+  NOT_RUN
+  PASS
+  FAIL
+  BLOCKED
+}
+
+enum Priority {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum Severity {
+  CRITICAL
+  MAJOR
+  MINOR
+  TRIVIAL
+}
+
+enum BugStatus {
+  OPEN
+  IN_PROGRESS
+  READY_FOR_TEST
+  CLOSED
+  REOPEN
+}
+
+enum DocKind {
+  MANUAL_BOOK
+  TEST_PLAN
+  BA_SIT
+  BA_UAT
+  RELEASE_NOTE
+  OTHER
+  EVIDENCE
+}
+
+model Bug {
+  id          String     @id @default(cuid())
+  projectId   String
+  project     Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  code        String
+  title       String
+  module      String     @default("")
+  environment String     @default("")
+  steps       String     @default("")
+  expected    String     @default("")
+  actual      String     @default("")
+  severity    Severity   @default(MAJOR)
+  priority    Priority   @default(MEDIUM)
+  status      BugStatus  @default(OPEN)
+  assignee    String     @default("")
+  evidenceUrl String     @default("")
+  testCaseId  String?
+  testCase    TestCase?  @relation(fields: [testCaseId], references: [id], onDelete: SetNull)
+  reporter    String
+  createdAt   DateTime   @default(now())
+  version     Int        @default(1)
+  files       Document[]
+  shares      BugShare[]
+
+  @@unique([projectId, code])
+}
+
+model BugShare {
+  id        String   @id @default(cuid())
+  bugId     String
+  bug       Bug      @relation(fields: [bugId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  createdBy String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+}
+
+model Document {
+  id         String   @id @default(cuid())
+  projectId  String
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  bugId      String?
+  bug        Bug?     @relation(fields: [bugId], references: [id], onDelete: Cascade)
+  kind       DocKind
+  title      String
+  version    Int      @default(1)
+  url        String   @default("")
+  fileName   String   @default("")
+  storedName String   @default("")
+  size       Int      @default(0)
+  uploadedBy String
+  createdAt  DateTime @default(now())
+}
+
+model AutomationLink {
+  id        String    @id @default(cuid())
+  projectId String
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name      String
+  repoUrl   String
+  branch    String    @default("main")
+  framework String    @default("")
+  lastRunAt DateTime?
+  reportUrl String    @default("")
+}
+
+model TestCase {
+  id            String     @id @default(cuid())
+  projectId     String
+  project       Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  type          CaseType
+  code          String
+  module        String     @default("")
+  scenario      String
+  preconditions String     @default("")
+  steps         String     @default("")
+  testData      String     @default("")
+  expected      String     @default("")
+  actual        String     @default("")
+  status        CaseStatus @default(NOT_RUN)
+  priority      Priority   @default(MEDIUM)
+  notes         String     @default("")
+  testedBy      String     @default("")
+  testedAt      DateTime?
+  version       Int        @default(1)
+  bugs          Bug[]
+
+  @@unique([projectId, type, code])
+}
+
+model ShareLink {
+  id           String    @id @default(cuid())
+  projectId    String
+  project      Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  type         CaseType
+  canEdit      Boolean
+  tokenHash    String    @unique
+  passwordHash String?
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  createdBy    String
+  createdAt    DateTime  @default(now())
+}
+
+model User {
+  id            String          @id @default(cuid())
+  name          String
+  email         String          @unique
+  passwordHash  String
+  role          Role
+  active        Boolean         @default(true)
+  createdAt     DateTime        @default(now())
+  photo         String          @default("")
+  phone        String          @default("")
+  threads       Thread[]
+  replies       Reply[]
+  officerId     String?
+  officer       User?           @relation("Supervision", fields: [officerId], references: [id], onDelete: SetNull)
+  associates    User[]          @relation("Supervision")
+  sessions      Session[]
+  memberships   ProjectMember[]
+  notifications Notification[]
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  message   String
+  link      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model Session {
+  tokenHash String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+}
+
+model Project {
+  id         String           @id @default(cuid())
+  name       String
+  code       String           @unique
+  targetDate DateTime?
+  createdAt  DateTime         @default(now())
+  members    ProjectMember[]
+  items      ChecklistItem[]
+  logs       ActivityLog[]
+  testCases  TestCase[]
+  shareLinks ShareLink[]
+  bugs       Bug[]
+  documents  Document[]
+  automation AutomationLink[]
+  threads    Thread[]
+}
+
+model Thread {
+  id        String   @id @default(cuid())
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  title     String
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now())
+  replies   Reply[]
+}
+
+model Reply {
+  id        String   @id @default(cuid())
+  threadId  String
+  thread    Thread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime @default(now())
+}
+
+model ProjectMember {
+  projectId String
+  userId    String
+  isPrimary Boolean @default(false)
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, userId])
+}
+
+model ChecklistItem {
+  id            String     @id @default(cuid())
+  projectId     String
+  project       Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  stage         String
+  title         String
+  weight        Int
+  position      Int
+  status        ItemStatus @default(NOT_STARTED)
+  picId         String?
+  submittedById String?
+  dueDate       DateTime?
+  evidenceUrl   String     @default("")
+  naReason      String     @default("")
+  version       Int        @default(1)
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  actorName String
+  action    String
+  createdAt DateTime @default(now())
+}

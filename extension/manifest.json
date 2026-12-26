@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "QA Capture Unictive",
+  "version": "1.1.0",
+  "description": "Rekam, coret, dan kirim bug beserta log ke QA Platform",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "scripting", "storage", "unlimitedStorage", "tabCapture", "offscreen"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "icons": { "128": "icon.png" },
+  "action": { "default_popup": "popup.html", "default_title": "Capture bug", "default_icon": "icon.png" },
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["hook.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["http://127.0.0.1/*", "http://localhost/*"],
+      "js": ["bridge.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
