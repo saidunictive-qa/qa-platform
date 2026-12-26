@@ -44,12 +44,6 @@ export default function ProfilePage({ user, refresh }: { user: User; refresh: ()
     setSaved("Data diri tersimpan");
   };
 
-  const testWhatsapp = () =>
-    api("/profile/whatsapp-test", "POST").then(
-      () => setSaved("Pesan tes dikirim, cek WhatsApp"),
-      (e: Error) => setSaved(e.message),
-    );
-
   const savePassword = async (form: FormData) => {
     const newPassword = form.get("newPassword");
     if (newPassword !== form.get("confirm")) throw new Error("Konfirmasi password tidak sama");
@@ -167,15 +161,10 @@ export default function ProfilePage({ user, refresh }: { user: User; refresh: ()
               <Field label="Nama">
                 <input key={user.name} name="name" className="input" defaultValue={user.name} required maxLength={100} />
               </Field>
-              <Field label="Nomor WhatsApp untuk notifikasi (kosongkan kalau tidak mau)">
+              <Field label="Nomor WhatsApp (opsional)">
                 <input key={user.phone} name="phone" type="tel" className="input" defaultValue={user.phone} placeholder="08..." />
               </Field>
             </Form>
-            {user.phone && (
-              <button type="button" className="btn-ghost mt-2" onClick={testWhatsapp}>
-                Kirim tes WhatsApp
-              </button>
-            )}
           </div>
           <div className="card">
             <h2 className="mb-3 text-xl font-semibold">Ganti password</h2>

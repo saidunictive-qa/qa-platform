@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BarChart3, Bell, Camera, Check, ClipboardCheck, FolderKanban, LayoutGrid, LogOut, MessagesSquare, Plus, Search, UserRound, Users } from "lucide-react";
+import { BarChart3, Bell, Camera, Check, ClipboardCheck, FolderKanban, LayoutGrid, LogOut, Plus, Search, UserRound, Users } from "lucide-react";
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { api, type Project, roleLabel, type User, useLoad } from "./api.ts";
 import Capture from "./pages/Capture.tsx";
@@ -15,6 +15,9 @@ import Projects from "./pages/Projects.tsx";
 import Reports from "./pages/Reports.tsx";
 import Tasks from "./pages/Tasks.tsx";
 import Team from "./pages/Team.tsx";
+import VideoGuide from "./pages/VideoGuide.tsx";
+import HelpFab from "./HelpFab.tsx";
+import { OfflineIndicator, PWAInstallButton } from "./PWA.tsx";
 import { Avatar, ErrorText, Photos } from "./ui.tsx";
 
 export default function App() {
@@ -97,7 +100,6 @@ function Shell({ user, refresh }: { user: User; refresh: () => unknown }) {
         { to: "/projects", label: "Proyek", icon: FolderKanban },
         { to: "/tasks", label: "Tugas Saya", icon: ClipboardCheck },
         { to: "/capture", label: "Capture Bug", icon: Camera },
-        { to: "/forum", label: "Forum", icon: MessagesSquare },
         { to: "/profile", label: "Profil", icon: UserRound },
       ],
     },
@@ -206,6 +208,7 @@ function Shell({ user, refresh }: { user: User; refresh: () => unknown }) {
                 )}
               </Link>
             </div>
+            <PWAInstallButton compact />
             {lead && (
               <Link to="/projects?new=1" className="btn">
                 <Plus size={18} />
@@ -213,6 +216,7 @@ function Shell({ user, refresh }: { user: User; refresh: () => unknown }) {
               </Link>
             )}
           </div>
+          <OfflineIndicator />
 
           <Routes>
             <Route path="/" element={<Dashboard user={user} />} />
@@ -223,6 +227,7 @@ function Shell({ user, refresh }: { user: User; refresh: () => unknown }) {
             <Route path="/capture" element={<Capture key={user.id} user={user} />} />
             <Route path="/forum" element={<Forum />} />
             <Route path="/forum/:id" element={<ForumThread user={user} />} />
+            <Route path="/guide" element={<VideoGuide lead={lead} />} />
             <Route path="/profile" element={<Profile user={user} refresh={refresh} />} />
             <Route path="/notifications" element={<Notifications />} />
             {lead && <Route path="/reports" element={<Reports />} />}
@@ -232,6 +237,7 @@ function Shell({ user, refresh }: { user: User; refresh: () => unknown }) {
           </Routes>
         </main>
       </div>
+      <HelpFab lead={lead} />
     </Photos.Provider>
   );
 }

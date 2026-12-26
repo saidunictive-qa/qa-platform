@@ -2,15 +2,12 @@ import assert from "node:assert/strict";
 import { execSync } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type { AddressInfo } from "node:net";
-import { createServer } from "node:http";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import ExcelJS from "exceljs";
 
 process.env.DATABASE_URL = "file:./test.db";
-process.env.WA_TOKEN = "";
-process.env.WA_GROUP = "";
 process.env.UPLOAD_DIR = mkdtempSync(join(tmpdir(), "qa-uploads-"));
 
 let base = "";
@@ -409,30 +406,15 @@ test("locked demo account, photo and forum", async () => {
   assert.equal((await lead(`/forum/${other}`, "DELETE")).status, 200);
 });
 
-test("bug share link and whatsapp", async () => {
-  const sent: URLSearchParams[] = [];
-  const gateway = createServer(async (req, res) => {
-    let data = "";
-    for await (const chunk of req) data += chunk;
-    sent.push(new URLSearchParams(data));
-    res.end(JSON.stringify({ status: true }));
-  });
-  await new Promise<void>((done) => gateway.listen(0, "127.0.0.1", done));
-  process.env.WA_API_URL = `http://127.0.0.1:${(gateway.address() as AddressInfo).port}`;
-  process.env.WA_TOKEN = "test";
-  process.env.WA_GROUP = "123@g.us";
-
+test("bug share link", async () => {
   const lead = client();
   assert.equal((await lead("/auth/login", "POST", { email: "lead@x.test", password: "Test-pass-123" })).status, 200);
   assert.equal((await lead("/profile", "PATCH", { phone: "abc" })).status, 400);
   assert.equal((await lead("/profile", "PATCH", { phone: "081234567890" })).data.phone, "081234567890");
-  assert.equal((await lead("/profile/whatsapp-test", "POST")).status, 200);
 
   const project = (await lead("/projects")).data[0];
   const bug = (await lead(`/projects/${project.id}/bugs`, "POST", { title: "Untuk dev" })).data;
   await lead(`/projects/${project.id}/documents/upload?kind=EVIDENCE&title=Log&fileName=a-log.json&bugId=${bug.id}`, "POST", Buffer.from("{}"));
-  for (let i = 0; i < 50 && !sent.some((m) => m.get("message")?.includes(bug.code)); i++) await new Promise((r) => setTimeout(r, 20));
-  assert.ok(sent.some((m) => m.get("target")?.includes("123@g.us") && m.get("message")?.includes(bug.code)));
 
   const { token } = (await lead(`/bugs/${bug.id}/share`, "POST")).data;
   const headers = { "x-share-token": token };
@@ -446,7 +428,4 @@ test("bug share link and whatsapp", async () => {
   assert.equal((await guest(`/bugs/${bug.id}`)).status, 401);
   assert.equal((await lead(`/bugs/${bug.id}/share`, "DELETE")).status, 200);
   assert.equal((await guest("/share/bug", "GET", undefined, headers)).status, 404);
-
-  process.env.WA_TOKEN = "";
-  gateway.close();
 });

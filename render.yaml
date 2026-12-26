@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: qa-platform-unictive
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install && npx prisma generate && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/auth/me
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        value: file:./dev.db
+      - key: UPLOAD_DIR
+        value: uploads
+      - key: SKIP_DEMO_SEED
+        value: "false"

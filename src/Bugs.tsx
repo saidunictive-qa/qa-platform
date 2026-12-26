@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Columns3, List, Paperclip } from "lucide-react";
 import {
   api,
@@ -48,26 +48,50 @@ const options = (labels: Record<string, string>) =>
 
 function Preview({ doc }: { doc: Doc }) {
   const [logs, setLogs] = useState<Parameters<typeof LogList>[0]["logs"]>();
+  const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const source = `/api/documents/${doc.id}/download`;
+  const isJson = /\.json$/i.test(doc.fileName);
+
+  useEffect(() => {
+    if (!isJson) return;
+    let active = true;
+    setLoading(true);
+    setFailed(false);
+    fetch(source)
+      .then((res) => {
+        if (!res.ok) throw new Error();
+        return res.json();
+      })
+      .then((data) => {
+        if (!Array.isArray(data?.console) || !Array.isArray(data?.network)) throw new Error();
+        if (active) setLogs(data);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isJson, source]);
+
   if (/\.(png|jpe?g)$/i.test(doc.fileName)) return <img src={source} alt={doc.title} className="mb-1 w-full rounded-xl border border-slate-200" />;
   if (/\.(webm|mp4)$/i.test(doc.fileName)) return <video src={source} controls className="mb-1 w-full rounded-xl" />;
-  if (!doc.fileName.endsWith(".json")) return null;
-  const show = async () => {
-    try {
-      const data = await (await fetch(source)).json();
-      if (!Array.isArray(data.console) || !Array.isArray(data.network)) throw new Error();
-      setLogs(data);
-    } catch {
-      setFailed(true);
-    }
-  };
-  if (logs) return <LogList logs={logs} />;
-  return (
-    <button type="button" className="btn-ghost mb-1" onClick={show}>
-      {failed ? "Log tidak bisa dibaca" : "Lihat log console dan network"}
-    </button>
-  );
+  if (!isJson) return null;
+  if (logs) {
+    return (
+      <div className="mb-2">
+        <p className="mb-1.5 text-xs font-semibold text-slate-600">Console &amp; Network</p>
+        <LogList logs={logs} />
+      </div>
+    );
+  }
+  if (loading) return <p className="mb-1 text-xs text-slate-500">Memuat log console dan network...</p>;
+  if (failed) return <p className="mb-1 text-xs text-red-600">Log console &amp; network tidak bisa dibaca.</p>;
+  return null;
 }
 
 export default function Bugs({ projectId, from, openBug = "", canDelete, changed }: Props) {

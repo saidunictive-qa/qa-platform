@@ -50,20 +50,24 @@ export async function verifyPassword(password: string, stored: string) {
   return timingSafeEqual(await derive(password, salt, 64), Buffer.from(hash, "hex"));
 }
 
+function cookieOptions(req?: Request) {
+  const isHttps = !!req && (req.secure || req.get("x-forwarded-proto") === "https");
+  return {
+    httpOnly: true,
+    sameSite: (isHttps ? "none" : "strict") as "none" | "strict",
+    secure: isHttps,
+  };
+}
+
 export async function startSession(res: Response, userId: string) {
   const token = randomBytes(32).toString("hex");
   await db.session.create({ data: { tokenHash: sha256(token), userId, expiresAt: new Date(Date.now() + maxAge) } });
-  res.cookie("session", token, {
-    httpOnly: true,
-    sameSite: "strict",
-    secure: process.env.NODE_ENV === "production",
-    maxAge,
-  });
+  res.cookie("session", token, { ...cookieOptions(res.req), maxAge });
 }
 
 export async function endSession(req: Request, res: Response) {
   if (req.cookies.session) await db.session.deleteMany({ where: { tokenHash: sha256(req.cookies.session) } });
-  res.clearCookie("session");
+  res.clearCookie("session", cookieOptions(req));
 }
 
 export async function currentUser(req: Request): Promise<User | null> {

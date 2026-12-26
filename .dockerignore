@@ -1,0 +1,8 @@
+node_modules
+dist
+.git
+.env
+uploads
+*.zip
+prisma/*.db
+prisma/*.db-*

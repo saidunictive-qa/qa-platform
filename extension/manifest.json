@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "QA Capture Unictive",
-  "version": "1.1.0",
-  "description": "Rekam, coret, dan kirim bug beserta log ke QA Platform",
+  "version": "1.7.0",
+  "description": "Rekam tab atau seluruh layar dengan suara, jeda/lanjut, kotak, panah, coret, log Network & Console ala Jam.dev",
   "minimum_chrome_version": "116",
   "permissions": ["activeTab", "scripting", "storage", "unlimitedStorage", "tabCapture", "offscreen"],
   "host_permissions": ["http://*/*", "https://*/*"],

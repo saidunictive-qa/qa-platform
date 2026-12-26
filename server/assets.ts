@@ -70,7 +70,7 @@ export function assetRoutes(app: Express) {
   app.post(
     "/api/projects/:id/documents/upload",
     allow(),
-    express.raw({ type: "application/octet-stream", limit: "20mb" }),
+    express.raw({ type: "application/octet-stream", limit: "50mb" }),
     async (req, res) => {
       const user: User = res.locals.user;
       const project = await findProject(user, String(req.params.id));

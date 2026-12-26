@@ -3,7 +3,7 @@ import { api, type Doc, type DocKind, docKindLabel, useLoad } from "./api.ts";
 import { ErrorText, Field, Form } from "./ui.tsx";
 
 export async function uploadFile(projectId: string, file: File, meta: Record<string, string>) {
-  if (file.size > 20 * 1024 * 1024) throw new Error("File maksimal 20 MB");
+  if (file.size > 50 * 1024 * 1024) throw new Error("File maksimal 50 MB");
   const query = new URLSearchParams({ ...meta, fileName: file.name });
   await api(`/projects/${projectId}/documents/upload?${query}`, "POST", file);
 }

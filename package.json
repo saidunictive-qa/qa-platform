@@ -7,7 +7,7 @@
     "setup": "prisma db push",
     "seed": "tsx prisma/seed.ts",
     "dummy": "tsx prisma/dummy.ts",
-    "dev": "concurrently -k -n api,web \"tsx watch server/index.ts\" \"vite\"",
+    "dev": "tsx server/index.ts",
     "build": "tsc --noEmit && vite build",
     "start": "tsx server/index.ts",
     "test": "tsx --test tests/api.test.ts"
@@ -15,6 +15,7 @@
   "dependencies": {
     "@fontsource-variable/urbanist": "^5.3.1",
     "@prisma/client": "^6.19.0",
+    "@remotion/player": "^4.0.551",
     "cookie-parser": "^1.4.7",
     "exceljs": "^4.4.0",
     "express": "^5.1.0",
@@ -22,6 +23,7 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.30.1",
+    "remotion": "^4.0.551",
     "tsx": "^4.20.0",
     "zod": "^3.25.0"
   },
@@ -37,6 +39,7 @@
     "prisma": "^6.19.0",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.8.0",
-    "vite": "^6.4.0"
+    "vite": "^6.4.0",
+    "vite-plugin-pwa": "^2.0.0"
   }
 }

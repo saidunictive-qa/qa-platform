@@ -1,14 +1,16 @@
 import { useState } from "react";
-import { Copy, Download, Link2, MessageCircle } from "lucide-react";
+import { Copy, Download, Link2, MessageCircle, Share2 } from "lucide-react";
 import { api, type Bug, severityLabel } from "./api.ts";
 import { downloadReport } from "./report.ts";
 import { ErrorText } from "./ui.tsx";
 
 const local = ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
+const canNativeShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
 export default function BugShare({ bugId }: { bugId: string }) {
   const [link, setLink] = useState("");
-  const [text, setText] = useState("");
+  const [bugInfo, setBugInfo] = useState<Pick<Bug, "code" | "severity" | "title" | "environment">>();
+  const [includeEnv, setIncludeEnv] = useState(false);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
 
@@ -22,25 +24,46 @@ export default function BugShare({ bugId }: { bugId: string }) {
     }
   };
 
+  // Ringkas untuk WA/Slack: tanpa daftar label anotasi otomatis
+  const message = bugInfo && link
+    ? [
+        `${bugInfo.code} [${severityLabel[bugInfo.severity]}] ${bugInfo.title}`,
+        includeEnv && bugInfo.environment ? `Perangkat: ${bugInfo.environment}` : "",
+        link,
+      ]
+        .filter(Boolean)
+        .join("\n")
+    : "";
+
   const create = () =>
     attempt(async () => {
       const bug = await api<Bug>(`/bugs/${bugId}`);
       const { token } = await api<{ token: string }>(`/bugs/${bugId}/share`, "POST");
       const url = `${location.origin}/share/bug#${token}`;
+      setBugInfo({ code: bug.code, severity: bug.severity, title: bug.title, environment: bug.environment });
       setLink(url);
-      setText(`${bug.code} [${severityLabel[bug.severity]}] ${bug.title}\n${url}`);
     });
 
   const revoke = () =>
     attempt(async () => {
       await api(`/bugs/${bugId}/share`, "DELETE");
       setLink("");
+      setBugInfo(undefined);
       setNote("Semua link bug ini sudah dicabut");
     });
 
+  const shareNative = async () => {
+    if (!message || !bugInfo) return;
+    try {
+      await navigator.share({ title: `${bugInfo.code} ${bugInfo.title}`, text: message });
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") setError("Gagal membuka menu bagikan perangkat");
+    }
+  };
+
   return (
     <div className="grid w-full gap-2">
-      <p className="font-semibold">Kirim ke developer</p>
+      <p className="font-semibold">Kirim ke developer / WhatsApp</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn-ghost" onClick={create}>
           <Link2 size={16} />
@@ -57,26 +80,36 @@ export default function BugShare({ bugId }: { bugId: string }) {
       {link && (
         <div className="grid gap-2 rounded-xl bg-primary-soft p-3">
           <input aria-label="Link bug" readOnly value={link} className="input" onFocus={(e) => e.target.select()} />
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-600">
+            <input type="checkbox" checked={includeEnv} onChange={(e) => setIncludeEnv(e.target.checked)} />
+            Sertakan info perangkat (OS / layar / jaringan)
+          </label>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               className="btn-ghost"
               onClick={() =>
-                navigator.clipboard.writeText(link).then(
-                  () => setNote("Link disalin"),
+                navigator.clipboard.writeText(message).then(
+                  () => setNote("Pesan WhatsApp & link disalin"),
                   () => setNote("Salin manual dari kotak di atas"),
                 )
               }
             >
               <Copy size={16} />
-              Salin
+              Salin pesan WA
             </button>
-            <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
+            <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer">
               <MessageCircle size={16} />
               Kirim ke WhatsApp
             </a>
+            {canNativeShare && (
+              <button type="button" className="btn-ghost" onClick={shareNative}>
+                <Share2 size={16} />
+                Bagikan (HP)
+              </button>
+            )}
           </div>
-          <p className="text-sm">Berlaku 7 hari. Siapa pun yang punya link bisa melihat detail, rekaman, console, dan network.</p>
+          <p className="text-sm">Pesan WA dibuat ringkas tanpa daftar anotasi teks. Link berlaku 7 hari untuk melihat detail, rekaman, dan log.</p>
           {local && (
             <p className="text-sm font-semibold">
               Platform masih di komputer ini, jadi link belum bisa dibuka orang lain. Kirim file dari "Unduh laporan" ke grup.

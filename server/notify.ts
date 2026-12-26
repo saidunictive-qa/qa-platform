@@ -1,5 +1,4 @@
 import { db } from "./db.ts";
-import { forwardToWhatsapp } from "./whatsapp.ts";
 
 export async function audience(projectId: string, { members = false, leads = false, officers = false }) {
   const users = await db.user.findMany({
@@ -30,6 +29,4 @@ export async function notify(
 ) {
   const ids = [...new Set(userIds)].filter((id): id is string => !!id && id !== actorId);
   if (ids.length) await db.notification.createMany({ data: ids.map((userId) => ({ userId, message, link })) });
-  // not awaited: a slow or failing gateway must not break the request
-  forwardToWhatsapp(ids, message, link).catch((error: Error) => console.error("whatsapp:", error.message));
 }

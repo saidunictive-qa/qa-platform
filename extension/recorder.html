@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <title>QA Screen Recorder</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 16px; font: 13px/1.45 system-ui, sans-serif;
+      background: #2a2e33; color: #fff; display: grid; gap: 12px;
+    }
+    header { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+    header img { width: 24px; height: 24px; }
+    .opts { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: #e2e8f0; }
+    .opts label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .status { display: flex; align-items: center; gap: 8px; font-weight: 700; font-variant-numeric: tabular-nums; color: #fda4af; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #e11d48; }
+    .status.paused { color: #fde68a; }
+    .status.paused .dot { background: #f59e0b; }
+    .row { display: flex; gap: 8px; }
+    button {
+      flex: 1; border: 0; border-radius: 10px; padding: 10px 12px;
+      font: 600 13px system-ui, sans-serif; cursor: pointer; white-space: nowrap;
+    }
+    #start { background: #cdf27e; color: #2a2e33; }
+    #pause { background: #d97706; color: #fff; }
+    #stop { background: #e11d48; color: #fff; }
+    p { margin: 0; font-size: 12px; color: #cbd5e1; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <header><img src="icon.png" alt="" />QA Capture — Seluruh Layar</header>
+
+  <div id="setup">
+    <div class="opts" style="margin-bottom:10px">
+      <label><input type="checkbox" id="mic" checked /> Suara mikrofon</label>
+      <label><input type="checkbox" id="sysAudio" checked /> Suara sistem / tab</label>
+    </div>
+    <button id="start" autofocus>Pilih Layar &amp; Mulai Rekam</button>
+    <p id="hint" style="margin-top:8px">Pilih tab <strong>Entire Screen</strong> / Seluruh Layar agar semua aplikasi dan tab ikut terekam. Toolbar Kotak/Panah/Coret akan muncul di semua tab.</p>
+  </div>
+
+  <div id="active" hidden>
+    <div id="status" class="status" style="margin-bottom:10px">
+      <span class="dot"></span>
+      <span id="statusText">REC 00:00 / 01:30</span>
+    </div>
+    <div class="row">
+      <button id="pause">Jeda</button>
+      <button id="stop">Stop rekam</button>
+    </div>
+    <p style="margin-top:8px">Kamu bisa mengecilkan jendela ini. Toolbar Kotak, Panah, Coret &amp; Log aktif di semua tab browser.</p>
+  </div>
+
+  <p id="error" style="color:#fca5a5" hidden></p>
+  <script src="recorder.js"></script>
+</body>
+</html>

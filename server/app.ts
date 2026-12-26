@@ -1,8 +1,9 @@
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { Prisma, type User } from "@prisma/client";
 import cookieParser from "cookie-parser";
-import express, { type ErrorRequestHandler } from "express";
+import express, { type ErrorRequestHandler, type RequestHandler } from "express";
 import { z } from "zod";
 import {
   allow,
@@ -22,6 +23,7 @@ import { bugRoutes } from "./bugs.ts";
 import { checklist } from "./checklist.ts";
 import { db } from "./db.ts";
 import { HttpError } from "./errors.ts";
+import { extensionRoutes } from "./extension.ts";
 import { forumRoutes } from "./forum.ts";
 import { audience, notify } from "./notify.ts";
 import { photoRoutes } from "./photos.ts";
@@ -30,7 +32,6 @@ import { shareRoutes } from "./share.ts";
 import { summary, withMembers } from "./summary.ts";
 import { testCaseRoutes } from "./testcases.ts";
 import { httpUrl, isoDate as date, toDate } from "./validate.ts";
-import { sendWhatsapp, whatsappReady } from "./whatsapp.ts";
 
 const publicUser = ({ id, name, email, role, active, officerId, photo, phone }: User) => ({
   id,
@@ -65,8 +66,9 @@ async function memberRows(picId: string, supportIds: string[]) {
   return ids.map((userId) => ({ userId, isPrimary: userId === picId }));
 }
 
-export function createApp() {
+export function createApp(options: { vite?: RequestHandler } = {}) {
   const app = express();
+  app.set("trust proxy", 1);
   app.use(express.json({ limit: "100kb" }));
   app.use(cookieParser());
 
@@ -121,16 +123,6 @@ export function createApp() {
     if (data.newPassword)
       await db.session.deleteMany({ where: { userId: user.id, tokenHash: { not: sha256(req.cookies.session) } } });
     res.json(publicUser(updated));
-  });
-
-  app.post("/api/profile/whatsapp-test", allow(), async (_req, res) => {
-    const user: User = res.locals.user;
-    if (!whatsappReady()) throw new HttpError(400, "WhatsApp belum diaktifkan di server (WA_TOKEN kosong)");
-    if (!user.phone) throw new HttpError(400, "Isi nomor WhatsApp dulu");
-    await sendWhatsapp([user.phone], "QA Unictive\nTes notifikasi berhasil.").catch((error: Error) => {
-      throw new HttpError(502, `Gagal terkirim: ${error.message}`);
-    });
-    res.json({ ok: true });
   });
 
   app.get("/api/users", allow("LEAD"), async (_req, res) => {
@@ -346,13 +338,29 @@ export function createApp() {
   bugRoutes(app);
   assetRoutes(app);
   reportRoutes(app);
+  extensionRoutes(app);
+
+  // Restrict integration & manual docs strictly to QA Lead accounts
+  const leadDocs: Record<string, string> = {
+    integration: "docs/INTEGRATION.md",
+    manual: "docs/MANUAL_BOOK.md",
+  };
+  app.get("/api/docs/:name", allow("LEAD"), async (req, res) => {
+    const file = leadDocs[String(req.params.name)];
+    if (!file) throw new HttpError(404, "Dokumen tidak ditemukan");
+    const content = await readFile(resolve(file), "utf8");
+    res.set("X-Content-Type-Options", "nosniff");
+    res.type("text/markdown; charset=utf-8").send(content);
+  });
 
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "Tidak ditemukan" });
   });
 
   const dist = resolve("dist");
-  if (existsSync(dist)) {
+  if (options.vite) {
+    app.use(options.vite);
+  } else if (existsSync(dist)) {
     app.use(express.static(dist));
     app.use((_req, res) => res.sendFile(resolve(dist, "index.html")));
   }
@@ -364,7 +372,7 @@ export function createApp() {
       return void res.status(409).json({ error: "Email atau kode sudah dipakai" });
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025")
       return void res.status(404).json({ error: "Data tidak ditemukan" });
-    if (error.status === 413) return void res.status(413).json({ error: "File terlalu besar (maksimal Excel 2 MB, dokumen 20 MB)" });
+    if (error.status === 413) return void res.status(413).json({ error: "File terlalu besar (maksimal Excel 2 MB, dokumen/video 50 MB)" });
     console.error(error);
     res.status(error.status ?? 500).json({ error: "Terjadi kesalahan di server" });
   };

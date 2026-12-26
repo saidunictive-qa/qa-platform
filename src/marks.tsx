@@ -1,33 +1,63 @@
 import { type PointerEvent, type RefObject, useEffect, useRef, useState } from "react";
-import { MousePointer2, Pencil, Square, Trash2, Undo2 } from "lucide-react";
+import { MousePointer2, MoveUpRight, Pencil, Square, Trash2, Undo2 } from "lucide-react";
 
 export interface Shape {
-  type: "box" | "pen";
+  type: "box" | "pen" | "arrow";
   points: [number, number][];
   at?: number;
+  until?: number;
 }
 
 export type Tool = Shape["type"] | "off";
 
-// a mark on a video stays visible for this long after the moment it was drawn
+// a mark on a video stays visible for this long after the moment it was drawn unless given an explicit end time
 const hold = 3;
-export const visibleAt = (shape: Shape, time: number) => time >= (shape.at ?? 0) - 0.05 && time < (shape.at ?? 0) + hold;
+export const visibleAt = (shape: Shape, time: number) =>
+  time >= (shape.at ?? 0) - 0.05 && time < (shape.until ?? (shape.at ?? 0) + hold);
 
 export function drawShapes(context: CanvasRenderingContext2D, shapes: Shape[], width: number) {
   context.strokeStyle = "#e11d48";
+  context.fillStyle = "#e11d48";
   context.lineWidth = Math.max(3, width / 300);
   context.lineCap = context.lineJoin = "round";
+  const head = Math.max(14, context.lineWidth * 4.5);
   for (const { type, points } of shapes) {
+    if (!points.length) continue;
     const [first, ...rest] = points;
     const last = rest.at(-1) ?? first;
     context.beginPath();
-    if (type === "box") context.rect(first[0], first[1], last[0] - first[0], last[1] - first[1]);
-    else {
+    if (type === "box") {
+      context.rect(first[0], first[1], last[0] - first[0], last[1] - first[1]);
+      context.stroke();
+    } else if (type === "arrow") {
+      const dx = last[0] - first[0];
+      const dy = last[1] - first[1];
+      const angle = Math.atan2(dy, dx);
+      context.moveTo(first[0], first[1]);
+      context.lineTo(last[0], last[1]);
+      context.stroke();
+      if (Math.hypot(dx, dy) > 4) {
+        context.beginPath();
+        context.moveTo(last[0], last[1]);
+        context.lineTo(last[0] - head * Math.cos(angle - Math.PI / 6), last[1] - head * Math.sin(angle - Math.PI / 6));
+        context.lineTo(last[0] - head * Math.cos(angle + Math.PI / 6), last[1] - head * Math.sin(angle + Math.PI / 6));
+        context.closePath();
+        context.fill();
+      }
+    } else {
       context.moveTo(...first);
       rest.forEach((point) => context.lineTo(...point));
+      context.stroke();
     }
-    context.stroke();
   }
+}
+
+export function pickRecorderMime(withAudio: boolean) {
+  const candidates = withAudio
+    ? ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]
+    : ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+  if (typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported) return "";
+  return candidates.find((type) => MediaRecorder.isTypeSupported(type)) ?? "";
 }
 
 export function MarkTools({
@@ -46,6 +76,7 @@ export function MarkTools({
   const tools = [
     ...(playable ? [{ value: "off" as const, label: "Putar", icon: MousePointer2 }] : []),
     { value: "box" as const, label: "Kotak", icon: Square },
+    { value: "arrow" as const, label: "Panah", icon: MoveUpRight },
     { value: "pen" as const, label: "Coret", icon: Pencil },
   ];
   return (
@@ -74,7 +105,7 @@ export function MarkTools({
   );
 }
 
-function useDrawing(canvas: RefObject<HTMLCanvasElement | null>, tool: Tool, add: (shape: Shape) => void, at?: () => number) {
+export function useDrawing(canvas: RefObject<HTMLCanvasElement | null>, tool: Tool, add: (shape: Shape) => void, at?: () => number) {
   const current = useRef<Shape>(undefined);
   const point = (e: PointerEvent<HTMLCanvasElement>): [number, number] => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -92,13 +123,14 @@ function useDrawing(canvas: RefObject<HTMLCanvasElement | null>, tool: Tool, add
       onPointerMove: (e: PointerEvent<HTMLCanvasElement>) => {
         const shape = current.current;
         if (!shape) return;
-        shape.points = shape.type === "box" ? [shape.points[0], point(e)] : [...shape.points, point(e)];
+        shape.points = shape.type === "box" || shape.type === "arrow" ? [shape.points[0], point(e)] : [...shape.points, point(e)];
         preview();
       },
       onPointerUp: () => {
         const shape = current.current;
         current.current = undefined;
         if (shape && shape.points.length > 1 && canvas.current) add(shape);
+        preview();
       },
     }),
   };
@@ -221,17 +253,18 @@ export function VideoMarker({ src, shapes, change }: { src: string; shapes: Shap
         />
       </div>
       <p className="mt-2 text-sm text-slate-500">
-        Geser video ke momen yang salah, pilih Kotak atau Coret, lalu gambar. Tanda tampil {hold} detik dan ikut tersimpan di video.
+        Geser video ke momen yang salah, pilih Kotak, Panah, atau Coret, lalu gambar. Tanda tampil {hold} detik (atau selama tanda aktif saat direkam) dan ikut tersimpan di video.
       </p>
     </>
   );
 }
 
-// replays the recording onto a canvas and records it again with the marks on top
+// replays the recording onto a canvas and records it again with the marks and original audio preserved
 export async function burnVideo(blob: Blob, shapes: Shape[]) {
   const player = document.createElement("video");
-  player.muted = true;
+  player.playsInline = true;
   player.src = URL.createObjectURL(blob);
+  let audioCtx: AudioContext | undefined;
   try {
     await new Promise<void>((done, fail) => {
       player.onloadeddata = () => done();
@@ -246,9 +279,32 @@ export async function burnVideo(blob: Blob, shapes: Shape[]) {
       drawShapes(context, shapes.filter((s) => visibleAt(s, player.currentTime)), canvas.width);
     };
     paint();
+
+    const stream = canvas.captureStream(30);
+    let hasAudio = false;
+    try {
+      audioCtx = new AudioContext();
+      const source = audioCtx.createMediaElementSource(player);
+      const dest = audioCtx.createMediaStreamDestination();
+      source.connect(dest);
+      // Do not connect to audioCtx.destination so the audio is preserved silently without speaker echo
+      const audioTracks = dest.stream.getAudioTracks();
+      if (audioTracks.length) {
+        audioTracks.forEach((t) => stream.addTrack(t));
+        hasAudio = true;
+      }
+      await audioCtx.resume();
+    } catch {
+      player.muted = true;
+    }
+
+    const mimeType = pickRecorderMime(hasAudio);
+    const options: MediaRecorderOptions = { videoBitsPerSecond: 600_000, ...(mimeType ? { mimeType } : {}) };
     const chunks: Blob[] = [];
-    const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: "video/webm", videoBitsPerSecond: 1_500_000 });
-    recorder.ondataavailable = (e) => chunks.push(e.data);
+    const recorder = new MediaRecorder(stream, options);
+    recorder.ondataavailable = (e) => {
+      if (e.data.size) chunks.push(e.data);
+    };
     const stopped = new Promise((done) => (recorder.onstop = done));
     const timer = setInterval(paint, 33);
     recorder.start(1000);
@@ -258,11 +314,12 @@ export async function burnVideo(blob: Blob, shapes: Shape[]) {
       await ended;
     } finally {
       clearInterval(timer);
-      recorder.stop();
+      if (recorder.state !== "inactive") recorder.stop();
     }
     await stopped;
     return new Blob(chunks, { type: "video/webm" });
   } finally {
+    await audioCtx?.close().catch(() => {});
     URL.revokeObjectURL(player.src);
   }
 }

@@ -1,16 +1,28 @@
 <!doctype html>
 <meta charset="utf-8" />
 <style>
-  body { width: 240px; margin: 0; padding: 14px; font: 13px system-ui, sans-serif; color: #2a2e33; }
+  body { width: 268px; margin: 0; padding: 14px; font: 13px system-ui, sans-serif; color: #2a2e33; }
   header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 15px; font-weight: 700; }
   header img { width: 32px; height: 32px; object-fit: contain; }
   button { width: 100%; margin-bottom: 6px; padding: 10px; border: 1px solid #d8dde3; border-radius: 10px; background: #fff; color: inherit; font-weight: 600; cursor: pointer; }
   #record { border: 0; background: #2a2e33; color: #fff; }
-  p { margin: 6px 0 0; color: #64707c; }
+  #recordScreen { border: 1px solid #2a2e33; background: #f4f6f8; color: #2a2e33; }
+  #record.stop { background: #e11d48; }
+  #pause { border: 0; background: #d97706; color: #fff; }
+  .opts { display: grid; gap: 6px; margin: 6px 0 10px; padding: 8px 10px; border-radius: 10px; background: #f3f5f8; font-size: 12px; }
+  .opts label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  [hidden] { display: none !important; }
+  p { margin: 6px 0 0; color: #64707c; font-size: 12px; line-height: 1.4; }
 </style>
 <header><img src="icon.png" alt="" />QA Capture Unictive</header>
+<div id="audioOpts" class="opts">
+  <label><input type="checkbox" id="mic" checked /> Rekam suara mikrofon</label>
+  <label><input type="checkbox" id="tabAudio" checked /> Rekam suara tab / sistem</label>
+</div>
+<button id="pause" hidden>Jeda rekam</button>
 <button id="record">Rekam tab ini</button>
+<button id="recordScreen">Rekam seluruh layar (semua tab)</button>
 <button id="screenshot">Screenshot</button>
-<button id="draw">Kotak merah &amp; coret</button>
-<p id="status">Log console dan network ikut terkirim.</p>
+<button id="draw">Kotak, panah &amp; coret</button>
+<p id="status">Toolbar ngambang hanya di tab ini saat rekam 1 tab, atau ikut di semua tab saat rekam seluruh layar.</p>
 <script type="module" src="popup.js"></script>
