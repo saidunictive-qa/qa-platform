@@ -3,7 +3,8 @@ import { Columns3, List } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { type Project, type User, useLoad } from "../api.ts";
 import Board from "../Board.tsx";
-import { Heatmap, TrendChart } from "../Charts.tsx";
+import ActivityCalendar from "../ActivityCalendar.tsx";
+import { TrendChart } from "../Charts.tsx";
 import ProjectCard from "../ProjectCard.tsx";
 import { releaseStatus } from "../release.ts";
 import { ErrorText, Readiness, Segmented, Tag } from "../ui.tsx";
@@ -51,13 +52,12 @@ export default function Dashboard({ user }: { user: User }) {
       <ErrorText>{error || activityError}</ErrorText>
 
       <div className="mb-6 grid gap-4 lg:grid-cols-2 xl:grid-cols-[1.2fr_1.2fr_0.7fr]">
-        <div className="card">
+        <div className="card flex flex-col">
           <h2 className="mb-2 text-xl">Hasil uji, 7 hari</h2>
           {activity && <TrendChart tested={activity.tested} />}
         </div>
-        <div className="card">
-          <h2 className="mb-3 text-xl">Aktivitas tim</h2>
-          {activity && <Heatmap timestamps={activity.activity} />}
+        <div className="card flex flex-col">
+          <ActivityCalendar heatmapTimestamps={activity?.activity ?? []} />
         </div>
         <div className="flex flex-col gap-4 sm:flex-row lg:col-span-2 xl:col-span-1 xl:flex-col">
           <Stat title="Bug terbuka" value={bugs} tag={`${critical} Critical`} />

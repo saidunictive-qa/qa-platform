@@ -34,10 +34,14 @@ export function TrendChart({ tested }: { tested: { status: string; testedAt: str
   };
   const weekday = (date: Date) => date.toLocaleDateString("id-ID", { weekday: "short" });
 
+  const totals = series.map((_, k) => days.reduce((sum, d) => sum + d.values[k], 0));
+  const totalTested = totals.reduce((a, b) => a + b, 0);
+  const passRate = totalTested ? Math.round((totals[0] / totalTested) * 100) : 0;
+
   return (
-    <>
-      <div className="relative">
-        <svg viewBox="0 0 410 165" className="w-full" role="img" aria-label="Test case yang diuji dalam 7 hari">
+    <div className="flex flex-1 flex-col">
+      <div className="relative flex flex-1 items-center">
+        <svg viewBox="0 0 410 165" className="h-full max-h-64 w-full" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Test case yang diuji dalam 7 hari">
           {[0, max / 2, max].map((value) => (
             <g key={value}>
               <line x1="30" x2="390" y1={y(value)} y2={y(value)} stroke="#e2e6e3" />
@@ -85,15 +89,20 @@ export function TrendChart({ tested }: { tested: { status: string; testedAt: str
           </div>
         )}
       </div>
-      <div className="flex flex-wrap gap-4 text-xs">
-        {series.map((s, k) => (
-          <span key={s.key} className="flex items-center gap-1.5">
-            <span className="size-2.5 rounded-sm" style={{ background: s.color }} />
-            {s.label} {days.reduce((sum, d) => sum + d.values[k], 0)}
-          </span>
-        ))}
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/60 pt-2.5 text-xs">
+        <div className="flex flex-wrap gap-3.5">
+          {series.map((s, k) => (
+            <span key={s.key} className="flex items-center gap-1.5 font-medium">
+              <span className="size-2.5 rounded-sm" style={{ background: s.color }} />
+              {s.label} {totals[k]}
+            </span>
+          ))}
+        </div>
+        <span className="font-semibold text-slate-500 tabular-nums">
+          {totalTested} diuji · {passRate}% pass
+        </span>
       </div>
-    </>
+    </div>
   );
 }
 

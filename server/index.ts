@@ -12,7 +12,6 @@ if (process.env.DATABASE_URL.startsWith("file:")) {
     execSync("npx prisma db push --skip-generate", { stdio: "inherit", env: process.env });
     if (process.env.SKIP_DEMO_SEED !== "true") {
       execSync("npx tsx prisma/seed.ts", { stdio: "inherit", env: process.env });
-      execSync("npx tsx prisma/dummy.ts", { stdio: "inherit", env: process.env });
     }
   }
 }
@@ -29,7 +28,31 @@ if (isDev) {
     server: { middlewareMode: true, allowedHosts: true, hmr: false, ws: false },
     appType: "spa",
   });
-  viteMiddleware = vite.middlewares;
+  // Patch /@vite/client so it never attempts dead HMR WebSocket connections inside proxied preview iframes
+  let patchedClient: string | null = null;
+  viteMiddleware = async (
+    req: import("express").Request,
+    res: import("express").Response,
+    next: import("express").NextFunction,
+  ) => {
+    if (req.url === "/@vite/client" || req.url.startsWith("/@vite/client?")) {
+      if (patchedClient === null) {
+        const result = await vite.transformRequest("/@vite/client");
+        if (result?.code) {
+          patchedClient = result.code
+            .replace(/await wsTransport\.connect\(handlers\);/g, "return;")
+            .replace(/ws\.send\(JSON\.stringify\(data\)\);/g, "ws?.readyState === 1 && ws.send(JSON.stringify(data));");
+        }
+      }
+      if (patchedClient !== null) {
+        res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+        res.setHeader("Cache-Control", "no-cache");
+        res.end(patchedClient);
+        return;
+      }
+    }
+    vite.middlewares(req, res, next);
+  };
 }
 
 createApp({ vite: viteMiddleware }).listen(port, "0.0.0.0", () => {

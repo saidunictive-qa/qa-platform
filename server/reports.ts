@@ -145,6 +145,46 @@ export function reportRoutes(app: Express) {
     res.json({ tested, activity: logs.map((l) => l.createdAt) });
   });
 
+  app.get("/api/activity", allow(), async (req, res) => {
+    const rawMonth = typeof req.query.month === "string" ? req.query.month : "";
+    const now = new Date();
+    const fallbackMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(rawMonth) ? rawMonth : fallbackMonth;
+    const [year, monthNum] = month.split("-").map(Number);
+
+    // ±1 day UTC buffer so local-timezone dates at month boundaries are never clipped
+    const start = new Date(Date.UTC(year, monthNum - 1, 1) - 86_400_000);
+    const end = new Date(Date.UTC(year, monthNum, 1) + 86_400_000);
+
+    const project = projectScope(res.locals.user);
+    const logs = await db.activityLog.findMany({
+      where: { project, createdAt: { gte: start, lt: end } },
+      select: {
+        id: true,
+        projectId: true,
+        actorName: true,
+        action: true,
+        createdAt: true,
+        project: { select: { name: true, code: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 2500,
+    });
+
+    res.json({
+      month,
+      items: logs.map((l) => ({
+        id: l.id,
+        projectId: l.projectId,
+        projectName: l.project.name,
+        projectCode: l.project.code,
+        actorName: l.actorName,
+        action: l.action,
+        createdAt: l.createdAt,
+      })),
+    });
+  });
+
   app.get("/api/notifications", allow(), async (_req, res) => {
     const user: User = res.locals.user;
     const [items, unread] = await Promise.all([
